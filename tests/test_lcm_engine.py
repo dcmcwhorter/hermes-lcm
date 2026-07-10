@@ -218,6 +218,26 @@ def test_lcm_tool_status_includes_optional_cache_usage_metrics(engine):
     assert payload["last_cache_write_tokens"] == 50
     assert payload["last_reasoning_tokens"] == 30
     assert payload["cache_read_ratio"] == 0.381
+
+
+def test_ingest_messages_public_hook_keeps_session_store_fresh(engine):
+    engine.ingest_messages([
+        {"role": "user", "content": "fresh user turn"},
+        {"role": "assistant", "content": "fresh assistant response"},
+    ])
+
+    assert engine._store.get_session_count("test-session") == 2
+    payload = json.loads(lcm_tools.lcm_status({}, engine=engine))
+    assert payload["readiness"]["freshness"] == "GREEN"
+    assert payload["readiness"]["store_messages"] == 2
+    assert payload["readiness"]["ingest_cursor"] == 2
+
+
+def test_lcm_status_reports_red_readiness_for_unpersisted_active_session(engine):
+    payload = json.loads(lcm_tools.lcm_status({}, engine=engine))
+
+    assert payload["readiness"]["freshness"] == "RED"
+    assert payload["readiness"]["reason"] == "active session has no persisted LCM messages"
     assert payload["last_compression_status"] == "idle"
     assert payload["last_compression_noop_reason"] == ""
     assert payload["runtime_identity"]["plugin_name"] == "hermes-lcm"

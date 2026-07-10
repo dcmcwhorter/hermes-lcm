@@ -1570,6 +1570,7 @@ def lcm_status(args: Dict[str, Any], **kwargs) -> str:
     source_lineage = full_status.get("source_lineage")
     runtime_identity = full_status.get("runtime_identity")
     ingest_reconciliation = full_status.get("ingest_reconciliation")
+    readiness = full_status.get("readiness") or {}
 
     # Filter classification for the session lcm_status is reporting on.
     # The engine encapsulates the foreground vs bound divergence; this tool
@@ -1595,6 +1596,7 @@ def lcm_status(args: Dict[str, Any], **kwargs) -> str:
             "messages": store_messages,
             "estimated_tokens": store_tokens,
         },
+        "readiness": readiness,
         "dag": {
             "total_nodes": len(all_nodes),
             "total_tokens": total_dag_tokens,
