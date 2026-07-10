@@ -3110,6 +3110,25 @@ class LCMEngine(CompactionMixin, ResetStateMixin, ReconcileMixin, AuxiliarySessi
             return handler(args, engine=self)
         return json.dumps({"error": f"Unknown LCM tool: {name}"})
 
+    def ingest_messages(self, messages: List[Dict[str, Any]]) -> None:
+        """Persist current-session transcript updates outside compression.
+
+        Hermes calls this during turn finalization so LCM's message store stays
+        fresh even when no compaction is due and no lcm_* tool has been called.
+        The engine handles ignored/stateless sessions internally and redacts or
+        externalizes payloads via the same path used by ``compress()``.
+        """
+        if not messages:
+            return None
+        if not self._session_id:
+            logger.debug("LCM ingest_messages skipped: no active session")
+            return None
+        try:
+            self._ingest_messages(messages)
+        except Exception as exc:
+            logger.warning("LCM ingest_messages failed: %s", exc)
+        return None
+
     def _database_path_source(self) -> str:
         if self._config.database_path:
             return "config.database_path"
@@ -3242,6 +3261,33 @@ class LCMEngine(CompactionMixin, ResetStateMixin, ReconcileMixin, AuxiliarySessi
             status["rotate_backup_error"] = str(exc)
         if session_id:
             status["store_messages"] = self._store.get_session_count(session_id)
+            freshness_status = "GREEN"
+            freshness_reason = "session store is at or ahead of the active transcript cursor"
+            if self.current_session_ignored:
+                freshness_status = "YELLOW"
+                freshness_reason = "session matches ignore_session_patterns; LCM writes are intentionally skipped"
+            elif self.current_session_stateless:
+                freshness_status = "YELLOW"
+                freshness_reason = "session matches stateless_session_patterns; LCM writes are intentionally skipped"
+            elif status["store_messages"] <= 0:
+                freshness_status = "RED"
+                freshness_reason = "active session has no persisted LCM messages"
+            elif self._ingest_cursor_needs_reconcile:
+                freshness_status = "YELLOW"
+                freshness_reason = "ingest cursor reconciliation is pending after session rebind"
+            elif self._ingest_cursor > int(status["store_messages"] or 0):
+                freshness_status = "YELLOW"
+                freshness_reason = "active transcript cursor is ahead of persisted LCM message rows"
+            status["readiness"] = {
+                "freshness": freshness_status,
+                "state": freshness_status,
+                "reason": freshness_reason,
+                "store_messages": status["store_messages"],
+                "ingest_cursor": self._ingest_cursor,
+                "session_id": session_id,
+                "session_ignored": self.current_session_ignored,
+                "session_stateless": self.current_session_stateless,
+            }
             status["dag_nodes"] = self._dag.get_session_node_count(session_id)
             status["session_platform"] = self.current_session_platform
             status["session_ignored"] = self.current_session_ignored

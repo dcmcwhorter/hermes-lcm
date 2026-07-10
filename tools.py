@@ -2352,6 +2352,7 @@ def lcm_status(args: Dict[str, Any], **kwargs) -> str:
     config_sources = full_status.get("config_sources") or {}
     config_source_warnings = full_status.get("config_source_warnings") or []
     ignored_config_yaml_lcm_keys = full_status.get("ignored_config_yaml_lcm_keys") or []
+    readiness = full_status.get("readiness") or {}
 
     # Filter classification for the session lcm_status is reporting on.
     # The engine encapsulates the foreground vs bound divergence; this tool
@@ -2387,6 +2388,7 @@ def lcm_status(args: Dict[str, Any], **kwargs) -> str:
             "messages": store_messages,
             "estimated_tokens": store_tokens,
         },
+        "readiness": readiness,
         "dag": {
             "total_nodes": total_dag_nodes,
             "total_tokens": total_dag_tokens,
