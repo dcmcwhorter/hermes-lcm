@@ -9,7 +9,15 @@ Covers:
 - no leakage of configured sensitive values from structured content or bearer-style text
 """
 
+import pytest
+
 from hermes_lcm.engine import LCMEngine
+
+
+@pytest.fixture(autouse=True)
+def _isolate_default_lcm_database(tmp_path, monkeypatch):
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes-home"))
+    monkeypatch.setenv("LCM_DATABASE_PATH", str(tmp_path / "lcm.db"))
 
 
 class TestDeriveAutoFocusTopic:
