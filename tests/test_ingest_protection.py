@@ -1612,7 +1612,8 @@ def _create_lossless_source(db_path: Path):
         conn.close()
 
 
-def test_import_lossless_claw_externalizes_legacy_data_uri_content(tmp_path):
+def test_import_lossless_claw_externalizes_legacy_data_uri_content(tmp_path, monkeypatch):
+    monkeypatch.delenv("LCM_LARGE_OUTPUT_EXTERNALIZATION_ENABLED", raising=False)
     importer = _load_importer_module()
     source_db = tmp_path / "source.db"
     target_db = tmp_path / "target.db"
@@ -1654,6 +1655,7 @@ def test_import_lossless_claw_externalizes_legacy_data_uri_content(tmp_path):
 
 
 def test_import_lossless_claw_respects_externalization_path_env(tmp_path, monkeypatch):
+    monkeypatch.delenv("LCM_LARGE_OUTPUT_EXTERNALIZATION_ENABLED", raising=False)
     importer = _load_importer_module()
     source_db = tmp_path / "source.db"
     target_db = tmp_path / "target.db"
